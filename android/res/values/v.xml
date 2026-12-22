@@ -1,0 +1,2 @@
+<resources><string name="app">나의 여행 기록</string>
+<style name="T" parent="android:Theme.Material.Light.NoActionBar"><item name="android:statusBarColor">#0b5f69</item><item name="android:colorAccent">#0b5f69</item></style></resources>

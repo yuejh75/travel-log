@@ -1,0 +1,6 @@
+*.jks
+key-password.txt
+*.apk
+*.zip
+*.json
+android/assets/index.html
