@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>봉인의 열쇠</title>
+<meta name="claude:search" content="A landscape, high-resolution arcade puzzle platformer in Korean. The player guides an apprentice mage through 12 rooms, conjuring and dispelling stone blocks, throwing fire, grabbing the key and reaching the door before time runs out. Painted night ruins, keyboard, gamepad and touch controls. In the spirit of 1980s block-magic arcade games such as Solomon's Key.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&display=swap">
+<style>
+:root{color-scheme:dark;--gold:#ffd27a;--ink:#fff6e4;--deep:#0b2430}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#071820;color:var(--ink);font:600 16px/1.5 Hahmlet,"Noto Serif KR",serif;overflow:hidden;
+ padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+ user-select:none;-webkit-user-select:none;touch-action:none}
+#app{height:100%;display:grid;place-items:center;position:relative}
+#stage{position:relative;width:min(100%,177.78vh);aspect-ratio:16/9;container-type:size}
+canvas{display:block;width:100%;height:100%}
+#tools{position:absolute;right:2cqw;top:0;height:6.7cqh;min-height:30px;display:flex;gap:4px;align-items:center}
+#tools button{background:none;border:0;color:var(--ink);width:clamp(30px,3.4cqw,56px);height:100%;padding:0;cursor:pointer;opacity:.85}
+#tools svg{width:62%;display:block;margin:auto}
+button{font:inherit;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.panel{position:absolute;inset:0;display:none;overflow:auto}
+.panel.on{display:flex}
+#title{flex-direction:column;justify-content:center;padding:4cqh 5cqw;gap:2.2cqh;align-items:flex-start}
+h1{margin:0;font-weight:800;font-size:clamp(30px,8cqw,150px);line-height:1.05;text-shadow:0 .05em 0 #0b2430,0 .1em .35em #0009}
+#title p{margin:0;font-size:clamp(13px,1.7cqw,30px);max-width:52cqw;word-break:keep-all;text-shadow:0 1px 6px #000c}
+.go{background:#f0603f;color:#fff;border:0;border-radius:.5em;padding:.45em 1.5em;min-height:44px;font-weight:800;font-size:clamp(16px,2.2cqw,40px);cursor:pointer;box-shadow:0 .18em 0 #9c2f22}
+.go:active{transform:translateY(.12em);box-shadow:0 .06em 0 #9c2f22}
+#rooms{display:flex;flex-wrap:wrap;gap:6px;max-width:52cqw}
+#rooms button{width:clamp(36px,3.6cqw,64px);height:clamp(36px,3.6cqw,64px);border-radius:.4em;border:2px solid #ffd27a88;background:#0b2430cc;color:var(--ink);font-size:clamp(14px,1.5cqw,26px);cursor:pointer}
+#rooms button:disabled{opacity:.35;cursor:default}
+#msg{background:#04121acc;place-content:center;text-align:center;flex-direction:column;align-items:center;justify-content:center;gap:2.4cqh;padding:3cqh 4cqw}
+#msg h2{margin:0;font-size:clamp(24px,5cqw,90px);line-height:1.05;font-weight:800}
+#msg p{margin:0;font-size:clamp(13px,1.8cqw,32px);white-space:pre-line}
+#msg div{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.alt{background:#24566a;box-shadow:0 .18em 0 #0f3341}
+#help{display:grid;grid-template-columns:auto 1fr;gap:.1em 1em;margin:0;font-size:clamp(13px,1.45cqw,26px);text-shadow:0 1px 5px #000c}
+#help dt{color:var(--gold)}#help dd{margin:0}
+.pad{display:none;position:absolute;gap:8px;z-index:3}
+.pad button{width:62px;height:62px;border-radius:50%;border:2px solid #fff6;background:#123a4a99;color:#fff;font-size:15px;font-weight:800;padding:0;touch-action:none}
+.pad svg{width:46%;margin:auto;display:block}
+.pad .m{background:#e08a2caa}.pad .f{background:#d9452faa}.pad .j{background:#2c8f8aaa}
+body.touch.playing .pad{display:grid}
+#pl{left:max(8px,env(safe-area-inset-left,0px));bottom:14px;grid-template-columns:62px 62px}
+#pl .d{grid-column:1/3;justify-self:center}
+#pr{right:max(8px,env(safe-area-inset-right,0px));bottom:14px;grid-template-columns:62px 62px}
+#pr .f{grid-column:1/3;justify-self:end}
+#turn{display:none;position:absolute;left:0;right:0;text-align:center;top:14px;font-size:14px}
+@media(orientation:portrait){body.touch #turn{display:block}body.touch #app{align-items:start;padding-top:52px}
+ .pad button{width:74px;height:74px}#pl,#pr{bottom:8vh;grid-template-columns:74px 74px}}
+@media(orientation:landscape) and (max-height:600px){body.touch #app{padding:0 74px 0 126px}
+ .pad button{width:60px;height:60px}#pl button{width:55px;height:55px}#pl{left:4px;grid-template-columns:55px 55px;gap:7px}#pr{right:6px;grid-template-columns:60px}#pr .f{grid-column:auto}}
+@media(orientation:portrait){body.touch #tools{top:-46px;height:42px}body.touch #tools button{width:42px}body.touch #turn{text-align:left;padding-left:16px}body.touch #tools svg{width:55%}}
+@media(max-width:700px){#help,#rooms{max-width:none}#title{gap:8px}}
+@container (max-width:560px){#help{display:none}#title p{display:none}#rooms{max-width:62cqw;gap:3px}#rooms button{width:30px;height:30px;font-size:13px}}
+@container (max-height:420px){#help{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage">
+  <canvas id="cv" aria-label="게임 화면"></canvas>
+  <section id="title" class="panel on">
+   <h1>봉인의 열쇠</h1>
+   <p>돌을 부르고 지우는 마법으로 길을 만들어, 열쇠를 찾고 문을 여세요.</p>
+   <button class="go" id="start">시작하기</button>
+   <div id="rooms" aria-label="방 고르기"></div>
+   <dl id="help">
+    <dt>← → ↓</dt><dd>이동, 앉기</dd>
+    <dt>↑ 또는 W</dt><dd>점프 (머리로 두 번 받으면 돌이 깨짐)</dd>
+    <dt>Z 또는 Space</dt><dd>앞 칸에 돌 만들기·지우기 (앉으면 앞 아래 칸)</dd>
+    <dt>X</dt><dd>불꽃 마법</dd>
+    <dt>P / R / M</dt><dd>일시정지 / 방 다시 하기 / 소리</dd>
+   </dl>
+  </section>
+  <section id="msg" class="panel"><h2></h2><p></p><div><button class="go" id="ok"></button><button class="go alt" id="home">처음으로</button></div></section>
+  <div id="tools">
+   <button id="bp" aria-label="일시정지"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+   <button id="bm" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="wave" d="M16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button>
+   <button id="bf" aria-label="전체 화면"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+ </div>
+ <div id="turn">휴대폰을 가로로 돌리면 더 크게 보여요</div>
+ <div id="pl" class="pad">
+  <button data-k="left" aria-label="왼쪽"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 3v18L4 12z"/></svg></button>
+  <button data-k="right" aria-label="오른쪽"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l13-9z"/></svg></button>
+  <button data-k="down" class="d" aria-label="앉기"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18l-9 13z"/></svg></button>
+ </div>
+ <div id="pr" class="pad">
+  <button data-k="fire" class="f">불꽃</button>
+  <button data-k="magic" class="m">마법</button>
+  <button data-k="jump" class="j">점프</button>
+ </div>
+</div>
+<script src="levels.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
