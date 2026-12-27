@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>PDF 용량 맞추기</title>
+<meta name="claude:search" content="PDF 파일을 정한 용량(기본 100MB) 이하로 줄이고, 줄여도 넘치면 페이지 단위로 나눠 주는 도구. 파일을 고르면 기기 안에서 처리하고 전후 용량을 막대로 보여 주며 결과를 저장한다. 빨간 바탕의 파일 선택 화면. PDF compressor, PDF splitter, 압축, 분할.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b0d0c);--ink:light-dark(#231413,#fbeeec);--soft:light-dark(#6d5856,#c9aeab);--line:light-dark(#e6d9d7,#4a2d2a);--red:light-dark(#c9211b,#a81a15);--mark:light-dark(#c9211b,#ff8379);--tint:light-dark(#fbeceb,#2d1614)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gothic A1","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+header,main{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+header>*,main>*{max-width:960px;margin-inline:auto}
+header{background:var(--red);color:#fff}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;font-weight:800;margin-block:0 20px;letter-spacing:-.02em}
+#drop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;padding:clamp(20px,4vw,40px);border:2px dashed #ffffffa0;border-radius:14px;cursor:pointer}
+#drop:hover,#drop.on{background:#ffffff1f;border-color:#fff}
+#drop:focus-within{outline:3px solid #fff;outline-offset:3px}
+#drop b{display:inline-block;background:#fff;color:#a81a15;font-size:18px;font-weight:800;padding:12px 22px;border-radius:8px}
+#drop span{display:block;margin-top:14px}
+#drop svg{width:clamp(84px,20vw,170px);height:auto;display:block}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px 32px}
+fieldset{border:0;padding:0;margin:0}
+legend,.lab{font-weight:800;padding:0;margin-bottom:8px;display:block}
+fieldset label{display:flex;gap:10px;align-items:center;min-height:44px}
+input[type=radio]{width:20px;height:20px;accent-color:var(--mark);margin:0;flex:none}
+input[type=number],select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;height:44px;padding:0 12px}
+input[type=number]{width:110px}select{width:100%}
+small{display:block;font-size:14px;color:var(--soft);margin-top:6px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--soft);background:none;color:inherit;cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:is(button,input,select):focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+article{border-top:1px solid var(--line);padding-block:24px}
+#list{margin-top:32px}
+h2{font-size:19px;line-height:1.3;margin:0}
+article>p{margin:6px 0 0}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin:18px 0 20px;font-size:14px;font-weight:600;align-items:center}
+.bars span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{position:relative;height:24px}
+.bar{height:100%;border-radius:0 4px 4px 0;background:var(--line);min-width:2px}
+.bar.out{background:var(--red)}
+.cap{position:absolute;inset-block:-4px;border-left:2px dashed var(--ink)}
+.capname{position:relative;height:18px;font-size:13px}
+.capname i{position:absolute;font-style:normal;white-space:nowrap;transform:translateX(-50%)}
+.capname i.r{transform:translateX(-100%)}.capname i.l{transform:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding-block:10px;border-top:1px solid var(--line)}
+.row>div{flex:1 1 200px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+progress{width:100%;height:10px;accent-color:var(--mark);margin-top:12px;display:block}
+.warn{background:var(--tint);border-radius:8px;padding:10px 14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>PDF 용량 맞추기</h1>
+  <label id="drop">
+    <div>
+      <input id="file" type="file" accept="application/pdf,.pdf" multiple>
+      <b>PDF 고르기</b>
+      <span>용량을 줄이고, 그래도 넘치면 여러 파일로 나눕니다. 파일은 인터넷에 올라가지 않고 이 기기 안에서만 처리됩니다.</span>
+    </div>
+    <svg viewBox="0 0 170 150" aria-hidden="true">
+      <path d="M34 22h62l24 24v82H34z" fill="#7d100c"/>
+      <path d="M26 14h62l24 24v32H26z" fill="#fff"/><path d="M88 14v24h24z" fill="#f3b9b5"/>
+      <path d="M38 34h36M38 46h58M38 58h58" stroke="#c9211b" stroke-width="5"/>
+      <path d="M46 84h86v50H46z" fill="#fff"/><path d="M58 98h58M58 110h58M58 122h34" stroke="#c9211b" stroke-width="5"/>
+      <path d="M6 77h158" stroke="#fff" stroke-width="3" stroke-dasharray="8 6"/>
+    </svg>
+  </label>
+</header>
+<main>
+  <form id="opts">
+    <div>
+      <label class="lab" for="limit">파일 하나의 최대 용량</label>
+      <input id="limit" type="number" inputmode="decimal" min="1" max="2000" step="any" value="100"> MB
+      <small>1MB를 100만 바이트로 엄격하게 계산합니다.</small>
+    </div>
+    <fieldset>
+      <legend>처리 방법</legend>
+      <label><input type="radio" name="mode" id="m-auto" value="auto" checked>줄이고, 안 되면 나누기</label>
+      <label><input type="radio" name="mode" id="m-split" value="split">화질 그대로 나누기만</label>
+    </fieldset>
+    <div id="floorbox">
+      <label class="lab" for="floor">화질을 어디까지 낮출까요</label>
+      <select id="floor">
+        <option value="3">선명하게 (약 140dpi까지)</option>
+        <option value="4" selected>보통 (약 110dpi까지)</option>
+        <option value="5">용량 우선 (약 85dpi까지)</option>
+      </select>
+      <small>필요한 만큼만 낮추고, 여기까지 낮춰도 넘치면 나눕니다.</small>
+    </div>
+  </form>
+  <section id="list" aria-live="polite"></section>
+</main>
+<script src="pdf-lib.min.js"></script>
+<script src="jpeg-cmyk.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const mb = n => (n < 1e6 ? (n / 1e6).toFixed(2) : (Math.ceil(n / 1e5) / 10).toLocaleString('ko')) + 'MB';
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const range = (p, dash) => p.from === p.to ? `${p.from}쪽` : `${p.from}${dash}${p.to}쪽`;
+  const downloads = window.claude?.use ? window.claude.use('downloads') : null;
+
+  // 설정 기억
+  const store = 'pdf-fit';
+  try {
+    const s = JSON.parse(localStorage.getItem(store));
+    if (s) { $('limit').value = s.limit; $('floor').value = s.floor; $(s.mode === 'split' ? 'm-split' : 'm-auto').checked = true; }
+  } catch {}
+  const options = () => ({ limit: parseFloat($('limit').value), mode: $('m-split').checked ? 'split' : 'auto', floor: +$('floor').value });
+  const sync = () => {
+    $('floorbox').hidden = $('m-split').checked;
+    try { localStorage.setItem(store, JSON.stringify(options())); } catch {}
+  };
+  $('opts').addEventListener('input', sync);
+  $('opts').addEventListener('submit', e => e.preventDefault());
+  sync();
+
+  async function save(part, btn, msg) {
+    msg.textContent = '';
+    if (!downloads) {
+      const a = el('a', { href: URL.createObjectURL(part.blob), download: part.name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      btn.textContent = '다시 저장';
+      return true;
+    }
+    btn.disabled = true;
+    try {
+      const d = await downloads;
+      if (!d) throw { code: 'unavailable' };
+      await d.save({ filename: part.name, data: part.blob });
+      btn.textContent = '다시 저장';
+      return true;
+    } catch (e) {
+      msg.textContent = {
+        declined: '저장을 취소했습니다.',
+        rate_limited: '저장 창이 이미 열려 있거나 요청이 잦습니다. 잠시 뒤 다시 눌러 주세요.',
+        too_large: '이 앱에서 저장하기에는 파일이 큽니다. 최대 용량을 줄이거나 크롬에서 이 페이지를 열어 주세요.',
+      }[e.code] ?? '이 화면에서는 저장할 수 없습니다. 크롬 같은 브라우저에서 이 페이지를 열어 주세요.';
+      return false;
+    } finally { btn.disabled = false; }
+  }
+
+  function bars(before, parts, limit) {
+    const top = Math.max(before, limit * 1.02, ...parts.map(p => p.blob.size)), at = limit / top * 100;
+    const box = el('div', { className: 'bars' }), name = el('i', { textContent: `한도 ${mb(limit)}`, className: at > 80 ? 'r' : at < 20 ? 'l' : '' });
+    name.style.left = at + '%';
+    box.append(el('span'), el('div', { className: 'capname' }, name));
+    const row = (n, cls, text) => {
+      const b = el('div', { className: 'bar ' + cls }), cap = el('div', { className: 'cap' });
+      b.style.width = n / top * 100 + '%'; cap.style.left = at + '%';
+      box.append(el('span', { textContent: text }), el('div', { className: 'track' }, b, cap));
+    };
+    row(before, '', `원본 ${mb(before)}`);
+    parts.slice(0, 12).forEach((p, i) => row(p.blob.size, 'out', parts.length > 1 ? `${i + 1}번 ${mb(p.blob.size)}` : `결과 ${mb(p.blob.size)}`));
+    return box;
+  }
+
+  function show(card, file, r, opt) {
+    const say = t => card.append(el('p', { textContent: t }));
+    if (r.kind === 'fits') return say(`${mb(file.size)}로 이미 한도 이하입니다. 그대로 쓰시면 됩니다.`);
+    const stem = file.name.replace(/\.pdf$/i, ''), dpi = PdfFit.LEVELS[r.level]?.dpi;
+    r.parts.forEach((p, i) => p.name = r.kind === 'shrunk' || r.parts.length === 1 ? `${stem}_축소.pdf` : `${stem}_${i + 1}_${range(p, '-')}.pdf`);
+    const how = dpi ? `이미지를 약 ${dpi}dpi 이하로 낮췄습니다.` : '이미지 화질은 그대로입니다.';
+    say(r.kind === 'shrunk' ? `한 파일로 줄였습니다. ${how}`
+      : r.parts.length === 1 ? how
+      : `${opt.mode === 'auto' ? '줄여도 한도를 넘어 ' : ''}${r.parts.length}개로 나눴습니다. ${how}`);
+    card.append(bars(file.size, r.parts, opt.limit));
+    const over = r.parts.filter(p => p.over);
+    if (over.length) card.append(el('p', { className: 'warn', textContent:
+      `${over.map(p => p.from).join(', ')}쪽은 한 쪽만으로 한도를 넘어 더 나눌 수 없었습니다. ` +
+      (opt.mode === 'split' ? '‘줄이고, 안 되면 나누기’로 다시 해 보세요.' : opt.floor < 5 ? '화질을 ‘용량 우선’으로 바꿔 다시 해 보세요.' : '') }));
+    r.notes.forEach(t => card.append(el('p', { className: 'warn', textContent: t })));
+    const msg = el('p', { className: 'warn-text' }), rows = r.parts.map(p => {
+      const b = el('button', { type: 'button', textContent: '저장', className: r.parts.length === 1 ? 'go' : '' });
+      b.onclick = () => save(p, b, msg);
+      card.append(el('div', { className: 'row' }, el('div', {}, p.name, el('small', { textContent: `${range(p, '~')}, ${mb(p.blob.size)}` })), b));
+      return [p, b];
+    });
+    if (rows.length > 1) {
+      const all = el('button', { type: 'button', className: 'go', textContent: '차례로 모두 저장' });
+      all.onclick = async () => {
+        all.disabled = true;
+        for (const [p, b] of rows) { if (!await save(p, b, msg)) break; await new Promise(r => setTimeout(r, 600)); }
+        all.disabled = false;
+      };
+      card.append(el('div', { className: 'acts' }, all));
+    }
+    card.append(msg);
+  }
+
+  let chain = Promise.resolve();
+  function add(file) {
+    const card = el('article');
+    $('list').prepend(card);
+    const queue = () => {
+      const opt = options();
+      card.replaceChildren(el('h2', { textContent: file.name }));
+      const again = () => { const b = el('button', { type: 'button', textContent: '지금 설정으로 다시 하기' }); b.onclick = queue; card.append(el('div', { className: 'acts' }, b)); };
+      if (!(opt.limit >= 1)) { card.append(el('p', { textContent: '최대 용량을 1MB 이상으로 적어 주세요.' })); return again(); }
+      opt.limit = Math.floor(opt.limit * 1e6);
+      let stop = false;
+      const text = el('p', { textContent: '차례를 기다리는 중' }), bar = el('progress', { max: 1 });
+      const quit = el('button', { type: 'button', textContent: '취소' });
+      quit.onclick = () => { stop = true; quit.disabled = true; };
+      const live = [text, bar, el('div', { className: 'acts' }, quit)];
+      card.append(...live);
+      chain = chain.then(async () => {
+        let r, err;
+        try {
+          if (stop) throw new PdfFit.Fail('취소했습니다.');
+          r = await PdfFit.run(file, opt, (t, v) => { text.textContent = t; if (v === undefined) bar.removeAttribute('value'); else bar.value = v; }, () => stop);
+        } catch (e) { err = e; }
+        live.forEach(n => n.remove());
+        if (r) show(card, file, r, opt);
+        else {
+          console.error(err);
+          card.append(el('p', { className: 'warn', textContent: err instanceof PdfFit.Fail ? err.message : '처리하지 못했습니다. 메모리가 부족할 수 있으니 다른 앱이나 탭을 닫거나 PC에서 다시 시도해 주세요.' }));
+        }
+        again();
+      });
+    };
+    queue();
+  }
+
+  $('file').addEventListener('change', e => { [...e.target.files].forEach(add); e.target.value = ''; });
+  const drop = $('drop');
+  for (const t of ['dragover', 'drop', 'dragleave']) addEventListener(t, e => {
+    e.preventDefault();
+    drop.classList.toggle('on', t === 'dragover');
+    if (t === 'drop') [...e.dataTransfer.files].forEach(add);
+  });
+}
+</script>
+</body>
+</html>
