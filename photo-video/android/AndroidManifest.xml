@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 인터넷 권한을 일부러 넣지 않았다. 사진이 기기 밖으로 나갈 수 없다. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kr.photovideo.app" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
+  <application android:label="@string/app" android:icon="@drawable/icon" android:theme="@style/T" android:allowBackup="false" android:largeHeap="true">
+    <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|fontScale">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

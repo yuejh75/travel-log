@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data: 'unsafe-inline'">
+<title>사진 영상</title>
+<style>
+:root{--bg:#14181b;--panel:#1e2428;--line:#343d43;--text:#f1f3f2;--dim:#a3aeb3;--accent:#ffc857;--ink:#231a00;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;max-width:640px;margin:auto}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px}
+button:disabled{opacity:.4}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:700}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#stage{flex:none;height:40vh;display:flex;align-items:center;justify-content:center;background:#000;position:relative}
+#view{max-width:100%;max-height:100%;display:block}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);padding:20px;text-align:center}
+#empty h1{font-size:22px;margin:0}
+#empty p{margin:0;color:var(--dim);max-width:19em}
+#bar{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px}
+#seek{flex:1;min-width:0;accent-color:var(--accent);height:32px}
+#time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;white-space:nowrap}
+main{flex:1;overflow-y:auto;padding:4px 14px 20px}
+#strip{display:flex;gap:8px;overflow-x:auto;padding:6px 3px 12px;margin:0 -3px}
+#strip button{flex:none;width:64px;height:64px;padding:0;overflow:hidden;position:relative}
+#strip button.on{outline:3px solid var(--accent);outline-offset:0}
+#strip img{width:100%;height:100%;object-fit:cover;display:block}
+#strip i{position:absolute;left:0;bottom:0;background:#000b;font:12px/1 system-ui;padding:4px 6px;border-radius:0 6px 0 0}
+#strip .add{font-size:26px;color:var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-top:1px solid var(--line)}
+.row>label,.row>span{flex:none;color:var(--dim)}
+.row select,.row input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;min-width:0}
+.row select{max-width:65%}
+.row input[type=text]{flex:1}
+.row input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:40px}
+#photo{background:var(--panel);border-radius:12px;padding:4px 12px 12px;margin-bottom:12px}
+#photo .row:first-child{border:0}
+#photo select,#photo input,#photo button{background:var(--bg)}
+.tools{display:flex;gap:8px;padding-top:8px}
+.tools button{flex:1;padding:0 6px}
+#musicName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 0;text-align:right;color:var(--text)}
+footer{flex:none;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+footer button{width:100%;min-height:52px}
+#over{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center}
+#over h2{margin:0;font-size:20px}
+#over p{margin:0;color:var(--dim);overflow-wrap:anywhere}
+#over progress{width:min(320px,90%);height:12px;accent-color:var(--accent)}
+#over video{max-width:100%;max-height:55vh;background:#000}
+#over .tools{width:min(360px,100%)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);width:max-content;max-width:90%;background:var(--text);color:#111;padding:10px 16px;border-radius:10px;z-index:9}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" width="720" height="1280"></canvas>
+  <div id="empty"><h1>사진으로 영상 만들기</h1><p>고른 사진은 이 기기 안에서만 처리됩니다.</p><button class="main" id="first">사진 고르기</button></div>
+</div>
+<div id="bar"><button id="play" disabled>재생</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치" disabled><span id="time">0:00 / 0:00</span></div>
+<main>
+  <div id="strip"></div>
+  <section id="photo" hidden>
+    <div class="row"><label for="cap">자막</label><input id="cap" type="text" maxlength="80" placeholder="이 사진에 넣을 글"></div>
+    <div class="row"><label for="move">움직임</label><select id="move">
+      <option value="auto">자동</option><option value="in">다가가기</option><option value="out">멀어지기</option><option value="left">왼쪽으로</option><option value="right">오른쪽으로</option><option value="none">없음</option></select></div>
+    <div class="tools"><button id="toL">앞으로</button><button id="toR">뒤로</button><button id="del">빼기</button></div>
+  </section>
+  <div class="row"><label for="ratio">화면 비율</label><select id="ratio"><option value="9:16">세로 9:16</option><option value="16:9">가로 16:9</option><option value="1:1">정사각형 1:1</option></select></div>
+  <div class="row"><label for="fit">사진 맞춤</label><select id="fit"><option value="fit">전체 보이기</option><option value="fill">화면 가득 채우기</option></select></div>
+  <div class="row"><label for="sec">사진당 시간</label><input id="sec" type="range" min="1.5" max="8" step="0.5" value="3"><span id="secT">3초</span></div>
+  <div class="row"><label for="trans">전환 효과</label><select id="trans"><option value="fade">서서히 바뀌기</option><option value="slide">밀어내기</option><option value="zoom">확대하며 바뀌기</option><option value="none">없음</option></select></div>
+  <div class="row"><span>음악</span><span id="musicName">없음</span><button id="music">고르기</button><button id="noMusic" hidden>빼기</button></div>
+  <div class="row"><label for="size">화질</label><select id="size"><option value="720">보통 (720p)</option><option value="1080">높음 (1080p)</option></select></div>
+</main>
+<footer><button class="main" id="make" disabled>영상 만들기</button></footer>
+<div id="over" hidden>
+  <h2 id="oT"></h2><progress id="oP" max="1" value="0"></progress><video id="oV" controls playsinline hidden></video><p id="oM"></p>
+  <div class="tools"><button id="oSave" class="main" hidden>저장</button><button id="oShare" hidden>공유</button><button id="oClose">취소</button></div>
+</div>
+<div id="toast" role="status" hidden></div>
+<input id="fImg" type="file" accept="image/*" multiple hidden><input id="fAud" type="file" accept="audio/*" hidden>
+<script src="mp4-muxer.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), native = window.AndroidApp;
+const MAX = 100, FPS = 30, EDGE = 2400;
+const photos = [];           // {blob, thumb, cap, move}
+let sel = null, music = null, time = 0, playing = false, busy = false;
+let actx = null, src = null, t0 = 0, toastT = 0;
+
+function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 3500); }
+window.appToast = toast;
+
+/* ---------- 설정 ---------- */
+const perPhoto = () => +$('sec').value;
+const total = () => photos.length * perPhoto();
+const transLen = () => $('trans').value === 'none' ? 0 : Math.min(0.8, perPhoto() * 0.35);
+// 휴대폰 영상 인코더는 16의 배수 크기만 받는 경우가 있어 1080 대신 1088을 쓴다.
+function dims(q) {
+  const s = q === 1080 ? 1088 : 720, l = q === 1080 ? 1920 : 1280, r = $('ratio').value;
+  return r === '9:16' ? [s, l] : r === '16:9' ? [l, s] : [s, s];
+}
+
+/* ---------- 사진 불러오기 ---------- */
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+const toBlob = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/jpeg', q));
+function scaled(b, edge) {
+  const k = Math.min(1, edge / Math.max(b.width, b.height)), c = canvas(b.width * k, b.height * k), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
+  return c;
+}
+async function addPhotos(getters) {
+  if (busy || !getters.length) return;
+  stop(); busy = true;
+  let bad = 0, over = 0;
+  for (let i = 0; i < getters.length; i++) {
+    if (photos.length >= MAX) { over = getters.length - i; break; }
+    toast(`사진 불러오는 중 ${i + 1}/${getters.length}`);
+    try {
+      const b = await createImageBitmap(await getters[i]());
+      const big = scaled(b, EDGE), small = scaled(b, 200);
+      b.close();
+      const p = { blob: await toBlob(big, 0.92), thumb: URL.createObjectURL(await toBlob(small, 0.8)), cap: '', move: 'auto' };
+      photos.push(p);
+      sel = sel || p;
+    } catch (e) { bad++; }
+  }
+  busy = false;
+  refresh(); show();
+  toast(over ? `사진은 ${MAX}장까지 넣을 수 있어 ${over}장을 뺐습니다.` : bad ? `${bad}장은 열 수 없는 사진이라 뺐습니다.` : `사진 ${photos.length}장이 들어 있습니다.`);
+}
+
+/* ---------- 그리기에 쓸 사진 보관(최근 몇 장만) ---------- */
+const cache = new Map();
+function load(p) {
+  let e = cache.get(p);
+  if (e) { cache.delete(p); cache.set(p, e); return e.job; }
+  e = { bmp: null, bg: null, bgKey: '' };
+  cache.set(p, e);
+  e.job = createImageBitmap(p.blob).then(b => { if (cache.get(p) === e) e.bmp = b; else b.close(); }, () => { cache.delete(p); throw new Error('사진을 다시 열지 못했습니다.'); });
+  while (cache.size > 5) { const [k, old] = cache.entries().next().value; cache.delete(k); if (old.bmp) old.bmp.close(); }
+  return e.job;
+}
+const indexAt = t => Math.max(0, Math.min(photos.length - 1, Math.floor(t / perPhoto() + 1e-6)));
+function ensure(t) {
+  const i = indexAt(t), need = [];
+  if (i > 0 && t - i * perPhoto() < transLen()) need.push(load(photos[i - 1]));
+  if (photos[i]) need.push(load(photos[i]));
+  return Promise.all(need);
+}
+
+/* ---------- 한 장면 그리기 ---------- */
+const AUTO = ['in', 'left', 'out', 'right'];
+function background(e, W, H) {
+  const key = W + 'x' + H;
+  if (e.bgKey === key) return e.bg;
+  const c = canvas(W / 4, H / 4), x = c.getContext('2d'), k = Math.max(c.width / e.bmp.width, c.height / e.bmp.height) * 1.15;
+  x.filter = `blur(${Math.round(Math.min(c.width, c.height) / 14)}px) brightness(.55)`;
+  x.drawImage(e.bmp, (c.width - e.bmp.width * k) / 2, (c.height - e.bmp.height * k) / 2, e.bmp.width * k, e.bmp.height * k);
+  e.bg = c; e.bgKey = key;
+  return c;
+}
+function drawPhoto(x, W, H, i, t, extra = 1) {
+  const p = photos[i], e = cache.get(p);
+  if (!e || !e.bmp) return false;
+  const fill = $('fit').value === 'fill', b = e.bmp;
+  const k = Math.min(1, Math.max(0, (t - i * perPhoto()) / (perPhoto() + transLen())));
+  const mv = p.move === 'auto' ? AUTO[i % 4] : p.move, z = fill ? 0.14 : 0.08;
+  let s = 1, dx = 0;
+  if (mv === 'in') s = 1 + z * k;
+  else if (mv === 'out') s = 1 + z * (1 - k);
+  else if (mv !== 'none') { s = 1 + z; dx = (mv === 'left' ? 1 : -1) * (0.5 - k) * z; }
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  if (!fill) x.drawImage(background(e, W, H), 0, 0, W, H);
+  const f = (fill ? Math.max : Math.min)(W / b.width, H / b.height) * s * extra, w = b.width * f, h = b.height * f;
+  x.drawImage(b, (W - w) / 2 + dx * W, (H - h) / 2, w, h);
+  return true;
+}
+function wrap(x, text, max) {
+  const out = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    const joined = line ? line + ' ' + word : word;
+    if (x.measureText(joined).width <= max) { line = joined; continue; }
+    if (line) out.push(line);
+    line = '';
+    for (const ch of word) { if (line && x.measureText(line + ch).width > max) { out.push(line); line = ''; } line += ch; }
+  }
+  if (line) out.push(line);
+  return out;
+}
+function drawCaption(x, W, H, i, alpha) {
+  const text = photos[i].cap.trim();
+  if (!text || alpha <= 0) return;
+  const size = Math.round(Math.min(W, H) * 0.062);
+  x.save();
+  x.globalAlpha = Math.min(1, alpha);
+  x.font = `700 ${size}px system-ui, sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
+  const lines = wrap(x, text, W * 0.86), lh = size * 1.35, y = H * 0.9 - (lines.length - 1) * lh;
+  x.strokeStyle = 'rgba(0,0,0,.75)'; x.lineWidth = size * 0.18; x.fillStyle = '#fff';
+  lines.forEach((l, n) => { x.strokeText(l, W / 2, y + n * lh); x.fillText(l, W / 2, y + n * lh); });
+  x.restore();
+}
+/** t초의 장면을 그린다. 사진이 아직 준비되지 않았으면 false. */
+function draw(x, W, H, t) {
+  const i = indexAt(t), T = transLen(), into = t - i * perPhoto();
+  x.imageSmoothingQuality = 'high';
+  if (!(i > 0 && into < T)) {
+    if (!drawPhoto(x, W, H, i, t)) return false;
+    drawCaption(x, W, H, i, i ? 1 : into / 0.4 + 0.01);
+    return true;
+  }
+  const a = cache.get(photos[i - 1]), b = cache.get(photos[i]);
+  if (!a || !a.bmp || !b || !b.bmp) return false;
+  let k = into / T; k = k * k * (3 - 2 * k);
+  const mode = $('trans').value;
+  if (mode === 'slide') {
+    for (const [n, off] of [[i - 1, -k * W], [i, (1 - k) * W]]) {
+      x.save(); x.translate(off, 0); x.beginPath(); x.rect(0, 0, W, H); x.clip();
+      drawPhoto(x, W, H, n, t); drawCaption(x, W, H, n, 1); x.restore();
+    }
+    return true;
+  }
+  drawPhoto(x, W, H, i - 1, t, mode === 'zoom' ? 1 + k * 0.5 : 1);
+  x.save(); x.globalAlpha = k; drawPhoto(x, W, H, i, t); x.restore();
+  drawCaption(x, W, H, i - 1, 1 - k * 2); drawCaption(x, W, H, i, k * 2 - 1);
+  return true;
+}
+
+/* ---------- 미리보기 ---------- */
+const vx = $('view').getContext('2d', { alpha: false });
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function paintTime() {
+  const d = total();
+  $('time').textContent = clock(time) + ' / ' + clock(d);
+  $('seek').value = d ? time / d * 1000 : 0;
+}
+async function show() {
+  paintTime();
+  if (!photos.length) return;
+  const [W, H] = dims(720), v = $('view');
+  try { await ensure(time); } catch (e) { toast(e.message); return; }
+  if (!photos.length) return;
+  if (v.width !== W || v.height !== H) { v.width = W; v.height = H; }
+  draw(vx, W, H, time);
+}
+function audio() {
+  actx = actx || new AudioContext({ sampleRate: 48000 });
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function play() {
+  if (!photos.length || busy) return;
+  if (time >= total() - 0.05) time = 0;
+  const c = audio();
+  playing = true; $('play').textContent = '멈춤';
+  t0 = performance.now() / 1000 - time;
+  if (music) {
+    src = c.createBufferSource(); src.buffer = music.buffer; src.loop = true;
+    src.connect(c.destination); src.start(0, time % music.buffer.duration);
+  }
+  requestAnimationFrame(tick);
+}
+function stop() {
+  playing = false; $('play').textContent = '재생';
+  if (src) { src.stop(); src.disconnect(); src = null; }
+}
+function tick() {
+  if (!playing) return;
+  time = performance.now() / 1000 - t0;
+  if (time >= total()) { time = total() - 0.001; stop(); show(); return; }
+  const next = photos[indexAt(time) + 1], v = $('view');
+  ensure(time).catch(() => {});
+  if (next) load(next).catch(() => {});
+  draw(vx, v.width, v.height, time);
+  paintTime();
+  requestAnimationFrame(tick);
+}
+
+/* ---------- 화면 갱신 ---------- */
+function refresh() {
+  const n = photos.length, strip = $('strip');
+  $('empty').hidden = n > 0; $('play').disabled = $('seek').disabled = $('make').disabled = !n;
+  strip.textContent = '';
+  photos.forEach((p, i) => {
+    const b = document.createElement('button'), m = new Image(), k = document.createElement('i');
+    m.src = p.thumb; m.alt = ''; k.textContent = i + 1; b.append(m, k);
+    b.setAttribute('aria-label', `${i + 1}번 사진`);
+    if (p === sel) b.className = 'on';
+    b.onclick = () => { stop(); sel = p; time = photos.indexOf(p) * perPhoto() + (i ? transLen() : 0.4); refresh(); show(); };
+    strip.append(b);
+  });
+  if (n) {
+    const add = document.createElement('button');
+    add.className = 'add'; add.textContent = '+'; add.setAttribute('aria-label', '사진 더 넣기'); add.onclick = pickImages;
+    strip.append(add);
+  }
+  $('photo').hidden = !sel;
+  if (sel) {
+    const i = photos.indexOf(sel);
+    $('cap').value = sel.cap; $('move').value = sel.move; $('toL').disabled = i === 0; $('toR').disabled = i === n - 1;
+    strip.children[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  time = Math.min(time, Math.max(0, total() - 0.001));
+  $('secT').textContent = perPhoto() + '초';
+  $('musicName').textContent = music ? music.name : '없음'; $('noMusic').hidden = !music;
+}
+const focusSel = () => { time = photos.indexOf(sel) * perPhoto() + (photos.indexOf(sel) ? transLen() : 0.4); refresh(); show(); };
+function shift(d) { stop(); const i = photos.indexOf(sel); photos.splice(i, 1); photos.splice(i + d, 0, sel); focusSel(); }
+$('toL').onclick = () => shift(-1);
+$('toR').onclick = () => shift(1);
+$('del').onclick = () => {
+  stop();
+  const i = photos.indexOf(sel), e = cache.get(sel);
+  photos.splice(i, 1); URL.revokeObjectURL(sel.thumb); cache.delete(sel); if (e && e.bmp) e.bmp.close();
+  sel = photos[Math.min(i, photos.length - 1)] || null;
+  if (sel) focusSel(); else { time = 0; refresh(); show(); }
+};
+$('cap').oninput = () => { sel.cap = $('cap').value; if (!playing) show(); };
+$('move').onchange = () => { sel.move = $('move').value; show(); };
+for (const id of ['ratio', 'fit', 'trans', 'size']) $(id).onchange = () => { stop(); show(); };
+$('sec').oninput = () => { stop(); if (sel) focusSel(); else refresh(); };
+$('play').onclick = () => playing ? (stop(), show()) : play();
+$('seek').oninput = () => { stop(); time = Math.min($('seek').value / 1000 * total(), total() - 0.001); show(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+
+/* ---------- 파일 고르기 ---------- */
+function pickImages() { stop(); native ? native.pick('image') : $('fImg').click(); }
+$('first').onclick = pickImages;
+$('music').onclick = () => { stop(); native ? native.pick('audio') : $('fAud').click(); };
+$('noMusic').onclick = () => { stop(); music = null; refresh(); };
+$('fImg').onchange = e => { const f = [...e.target.files]; e.target.value = ''; addPhotos(f.map(x => async () => x)); };
+$('fAud').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) setMusic(f.name, async () => f); };
+/** 안드로이드가 고른 파일의 번호와 이름을 알려 준다. */
+window.appPicked = (kind, items) => {
+  const get = it => async () => { const r = await fetch('/pick/' + it.id); if (!r.ok) throw new Error('read'); return r.blob(); };
+  if (kind === 'image') addPhotos(items.map(get)); else if (items[0]) setMusic(items[0].name, get(items[0]));
+};
+async function setMusic(name, get) {
+  if (busy) return;
+  busy = true; toast('음악 불러오는 중');
+  try {
+    const buffer = await audio().decodeAudioData(await (await get()).arrayBuffer());
+    if (buffer.duration < 0.5) throw new Error('short');
+    music = { name, buffer }; toast('음악을 넣었습니다.');
+  } catch (e) { toast('열 수 없는 음악 파일입니다.'); }
+  busy = false; refresh();
+}
+
+/* ---------- 영상 만들기 ---------- */
+let cancelled = false, result = null;
+class Cancelled extends Error {}
+async function audioConfig() {
+  if (!window.AudioEncoder) return null;
+  for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+    const cfg = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 };
+    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return { cfg, mux }; } catch (e) { /* 다음 방식 */ }
+  }
+  return null;
+}
+async function videoConfigs(W, H) {
+  const base = { width: W, height: H, bitrate: W * H > 1e6 ? 10e6 : 5e6, framerate: FPS }, ok = [];
+  for (const [codec, mux] of [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.40.08', 'vp9']]) {
+    const cfg = { ...base, codec, ...(mux === 'avc' ? { avc: { format: 'avc' } } : {}) };
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) ok.push({ cfg, mux }); } catch (e) { /* 다음 방식 */ }
+  }
+  return ok;
+}
+const nap = ms => new Promise(r => setTimeout(r, ms));
+/** 음악을 영상 길이만큼 되풀이해 넣고, 끝에서 서서히 줄인다. */
+async function encodeAudio(muxer, cfg, D) {
+  let err = null;
+  const enc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => err = e });
+  try {
+    enc.configure(cfg);
+    const b = music.buffer, L = b.getChannelData(0), R = b.numberOfChannels > 1 ? b.getChannelData(1) : L;
+    const all = Math.round(D * 48000), fade = Math.min(2 * 48000, all / 3), N = 4800;
+    for (let at = 0; at < all; at += N) {
+      if (cancelled) throw new Cancelled();
+      if (err) throw err;
+      const n = Math.min(N, all - at), d = new Float32Array(n * 2);
+      for (let j = 0; j < n; j++) {
+        const g = Math.min(1, (all - at - j) / fade), s = (at + j) % L.length;
+        d[j] = L[s] * g; d[n + j] = R[s] * g;
+      }
+      const a = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(at / 48000 * 1e6), data: d });
+      enc.encode(a); a.close();
+      while (enc.encodeQueueSize > 20 && !err) await nap(4);
+    }
+    await enc.flush();
+    if (err) throw err;
+  } finally { if (enc.state !== 'closed') enc.close(); }
+}
+async function encode(v, a, W, H) {
+  const D = total(), frames = Math.round(D * FPS), c = canvas(W, H), x = c.getContext('2d', { alpha: false });
+  const target = new Mp4Muxer.ArrayBufferTarget();
+  const muxer = new Mp4Muxer.Muxer({
+    target, fastStart: 'in-memory', firstTimestampBehavior: 'offset',
+    video: { codec: v.mux, width: W, height: H, frameRate: FPS },
+    ...(a ? { audio: { codec: a.mux, sampleRate: 48000, numberOfChannels: 2 } } : {})
+  });
+  let err = null;
+  const enc = new VideoEncoder({ output: (k, m) => muxer.addVideoChunk(k, m), error: e => err = e });
+  try {
+    enc.configure(v.cfg);
+    if (a) await encodeAudio(muxer, a.cfg, D);
+    for (let f = 0; f < frames; f++) {
+      if (cancelled) throw new Cancelled();
+      if (err) throw err;
+      const t = f / FPS;
+      await ensure(t);
+      if (!draw(x, W, H, t)) throw new Error('사진을 그리지 못했습니다.');
+      const fr = new VideoFrame(c, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / FPS) });
+      enc.encode(fr, { keyFrame: f % (FPS * 2) === 0 });
+      fr.close();
+      // 인코더가 멈추면 끝없이 기다리지 않도록 20초까지만 기다린다.
+      for (let w = performance.now(); enc.encodeQueueSize > 4 && !err;) {
+        await nap(2);
+        if (cancelled) throw new Cancelled();
+        if (performance.now() - w > 20000) throw new Error('영상 인코더가 응답하지 않습니다.');
+      }
+      if (f % 6 === 0) { $('oP').value = f / frames; $('oM').textContent = `${Math.floor(f / frames * 100)}% · 끝날 때까지 이 화면을 켜 두세요.`; await nap(0); }
+    }
+    await enc.flush();
+    if (err) throw err;
+    muxer.finalize();
+    return new Blob([target.buffer], { type: 'video/mp4' });
+  } finally { if (enc.state !== 'closed') enc.close(); }
+}
+function panel(title, msg, o = {}) {
+  $('over').hidden = false; $('oT').textContent = title; $('oM').textContent = msg;
+  $('oP').hidden = !o.progress; $('oV').hidden = !o.video; $('oSave').hidden = !o.video; $('oShare').hidden = true;
+  $('oClose').textContent = o.progress ? '취소' : '돌아가기';
+}
+async function make() {
+  if (busy || !photos.length) return;
+  stop(); busy = true; cancelled = false; result = null;
+  $('oP').value = 0;
+  panel('영상을 만드는 중', '준비하고 있습니다.', { progress: true });
+  if (native) native.keepOn(true);
+  try {
+    if (!window.VideoEncoder) throw new Error('이 기기에서는 영상을 만들 수 없습니다. Play 스토어에서 Chrome과 Android System WebView를 업데이트해 주세요.');
+    const [W, H] = dims(+$('size').value), a = music ? await audioConfig() : null;
+    if (music && !a) throw new Error('이 기기에서는 음악을 넣을 수 없습니다. 음악을 빼고 다시 만들어 주세요.');
+    const list = await videoConfigs(W, H);
+    if (!list.length) throw new Error('이 기기에서 쓸 수 있는 영상 인코더가 없습니다. 화질을 보통으로 바꿔 보세요.');
+    let blob = null, last;
+    for (const v of list) {
+      try { blob = await encode(v, a, W, H); break; }
+      catch (e) { if (e instanceof Cancelled) throw e; last = e; }
+    }
+    if (!blob) throw last;
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    result = { blob, url: URL.createObjectURL(blob), name: `사진영상_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.mp4` };
+    $('oV').src = result.url;
+    panel('영상이 완성됐습니다', `${clock(total())} · ${(blob.size / 1048576).toFixed(1)}MB`, { video: true });
+    $('oSave').disabled = false; $('oSave').textContent = '저장';
+  } catch (e) {
+    if (e instanceof Cancelled) $('over').hidden = true;
+    else panel('영상을 만들지 못했습니다', e.message || String(e));
+  }
+  if (native) native.keepOn(false);
+  busy = false;
+  show();
+}
+$('make').onclick = make;
+function closeOver() {
+  if (busy) { cancelled = true; return; }
+  $('over').hidden = true; $('oV').pause(); $('oV').removeAttribute('src'); $('oV').load();
+  if (result) { URL.revokeObjectURL(result.url); result = null; }
+}
+$('oClose').onclick = closeOver;
+$('oSave').onclick = async () => {
+  const r = result;
+  if (!r || busy) return;
+  if (!native) { const l = document.createElement('a'); l.href = r.url; l.download = r.name; l.click(); return; }
+  busy = true; $('oSave').disabled = true; $('oSave').textContent = '저장 중';
+  let ok = native.saveBegin(r.name);
+  const STEP = 3 * 256 * 1024;
+  for (let at = 0; ok && at < r.blob.size; at += STEP) {
+    const u = new Uint8Array(await r.blob.slice(at, at + STEP).arrayBuffer());
+    let s = '';
+    for (let j = 0; j < u.length; j += 8192) s += String.fromCharCode.apply(null, u.subarray(j, j + 8192));
+    ok = native.saveChunk(btoa(s));
+  }
+  ok = native.saveEnd(ok);
+  busy = false;
+  $('oSave').textContent = ok ? '저장됨' : '다시 저장'; $('oSave').disabled = ok; $('oShare').hidden = !ok;
+  toast(ok ? '갤러리의 사진영상 앨범에 저장했습니다.' : '저장하지 못했습니다. 남은 저장 공간을 확인해 주세요.');
+};
+$('oShare').onclick = () => native.share();
+/** 뒤로 가기. 처리했으면 true. */
+window.appBack = () => { if ($('over').hidden) return false; closeOver(); return true; };
+refresh();
+</script>
+</body>
+</html>
