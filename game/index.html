@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>봉인의 열쇠</title>
-<meta name="claude:search" content="A landscape, high-resolution arcade puzzle platformer in Korean. The player guides an apprentice mage through 12 rooms, conjuring and dispelling stone blocks, throwing fire, grabbing the key and reaching the door before time runs out. Painted night ruins, keyboard, gamepad and touch controls. In the spirit of 1980s block-magic arcade games such as Solomon's Key.">
+<meta name="claude:search" content="A landscape, high-resolution arcade puzzle platformer in Korean. The player guides an apprentice mage through 40 rooms in six worlds that get steadily harder, conjuring and dispelling stone blocks, throwing fire, ringing bells to catch angels for extra lives, and taking the key to the door before time runs out. Painted night ruins, keyboard, gamepad and touch controls. In the spirit of 1980s block-magic arcade games such as Solomon's Key.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800&display=swap">
 <style>
@@ -23,11 +23,13 @@ button{font:inherit;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .panel{position:absolute;inset:0;display:none;overflow:auto}
 .panel.on{display:flex}
-#title{flex-direction:column;justify-content:center;padding:4cqh 5cqw;gap:2.2cqh;align-items:flex-start}
+#title{flex-direction:column;justify-content:center;padding:9cqh 5cqw 3cqh;gap:1.7cqh;align-items:flex-start}
 h1{margin:0;font-weight:800;font-size:clamp(30px,8cqw,150px);line-height:1.05;text-shadow:0 .05em 0 #0b2430,0 .1em .35em #0009}
 #title p{margin:0;font-size:clamp(13px,1.7cqw,30px);max-width:52cqw;word-break:keep-all;text-shadow:0 1px 6px #000c}
 .go{background:#f0603f;color:#fff;border:0;border-radius:.5em;padding:.45em 1.5em;min-height:44px;font-weight:800;font-size:clamp(16px,2.2cqw,40px);cursor:pointer;box-shadow:0 .18em 0 #9c2f22}
 .go:active{transform:translateY(.12em);box-shadow:0 .06em 0 #9c2f22}
+#world{display:flex;align-items:center;gap:.6em;font-size:clamp(14px,1.7cqw,30px);color:var(--gold)}#world span{min-width:5.5em;text-align:center}
+#world button{width:clamp(34px,3.2cqw,56px);height:clamp(34px,3.2cqw,56px);border:0;border-radius:50%;background:#24566a;color:var(--ink);padding:0;cursor:pointer}#world button:disabled{opacity:.3}#world svg{width:45%;display:block;margin:auto}
 #rooms{display:flex;flex-wrap:wrap;gap:6px;max-width:52cqw}
 #rooms button{width:clamp(36px,3.6cqw,64px);height:clamp(36px,3.6cqw,64px);border-radius:.4em;border:2px solid #ffd27a88;background:#0b2430cc;color:var(--ink);font-size:clamp(14px,1.5cqw,26px);cursor:pointer}
 #rooms button:disabled{opacity:.35;cursor:default}
@@ -66,12 +68,14 @@ body.touch.playing .pad{display:grid}
    <h1>봉인의 열쇠</h1>
    <p>돌을 부르고 지우는 마법으로 길을 만들어, 열쇠를 찾고 문을 여세요.</p>
    <button class="go" id="start">시작하기</button>
+   <div id="world"><button id="wp" aria-label="이전 세계"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 3v18L4 12z"/></svg></button><span id="wname"></span><button id="wn" aria-label="다음 세계"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l13-9z"/></svg></button></div>
    <div id="rooms" aria-label="방 고르기"></div>
    <dl id="help">
     <dt>← → ↓</dt><dd>이동, 앉기</dd>
     <dt>↑ 또는 W</dt><dd>점프 (머리로 두 번 받으면 돌이 깨짐)</dd>
     <dt>Z 또는 Space</dt><dd>앞 칸에 돌 만들기·지우기 (앉으면 앞 아래 칸)</dd>
     <dt>X</dt><dd>불꽃 마법</dd>
+    <dt>보너스</dt><dd>천사 5명 목숨 +1 · 1만 점마다 불꽃 · 4만 점마다 목숨</dd>
     <dt>P / R / M</dt><dd>일시정지 / 방 다시 하기 / 소리</dd>
    </dl>
   </section>
